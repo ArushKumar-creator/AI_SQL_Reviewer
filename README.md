@@ -1,4 +1,4 @@
-## Project Purpose
+## SQL Review
 
-This project is an AI-powered SQL reviewer.
-It is being developed to learn AI-assisted data engineering.
+The project will eventually use AI to review SQL
+for correctness, performance, and maintainability.
