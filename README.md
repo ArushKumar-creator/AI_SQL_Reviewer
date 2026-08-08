@@ -1,18 +1,4 @@
-# AI SQL Reviewer
+## Project Purpose
 
-## Purpose
-
-This project reviews SQL using AI.
-
-## Created By
-
-Arush
-
-## Technologies
-
-- Python
-- VS Code
-
-## Status
-
-Learning
+This project is an AI-powered SQL reviewer.
+It is being developed to learn AI-assisted data engineering.
