@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: "Staging orders data"
+    columns:
+      - name: order_id
+        description: "Order identifier"
+      - name: customer_id
+        description: "Customer identifier"
+        tests:
+          - not_null
+      - name: created_at
+        description: "Order creation timestamp"
