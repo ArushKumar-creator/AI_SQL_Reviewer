@@ -17,7 +17,11 @@ python app.py
 - `app.py` — entry point; runs the application
 - `config.py` — application constants (`APP_NAME`, `VERSION`, `AUTHOR`)
 - `prompts.py` — stores prompt templates used to instruct the AI reviewer
-- `requirements.txt` — Python dependencies (currently empty; populate before running)
+- `requirements.txt` — Python dependencies (`pyspark`, `pytest`)
+- `jobs/` — PySpark transformation jobs; each script is a standalone job with a `main()` entry point
+- `models/` — dbt models organised by layer (`stg_`, `int_`, `fct_`, `dim_`)
+- `tests/` — unit tests; `tests/pyspark/` contains PySpark job tests using in-memory DataFrames
+- `.claude/skills/` — Claude Code review skills (`sql-review`, `dbt-review`, `pyspark-review`)
 
 ## Engineering Guidelines
 

@@ -27,6 +27,13 @@ every finding clearly and suggest concrete improvements.
 - Analyze the SQL as text only and produce written recommendations.
 - If no SQL file or snippet is provided, ask the user to supply one before
   proceeding.
+- Do not use absolute language — including "always", "never", "will
+  definitely", "prevents", or "forces" — unless the behaviour is directly
+  demonstrated by the SQL structure or documented optimizer behaviour. When
+  a finding depends on table size, partition layout, statistics, or cluster
+  configuration not visible in the query, note what the user should validate
+  (e.g. check the Spark UI or execution plan) rather than asserting a
+  definite outcome.
 
 ---
 
@@ -103,9 +110,10 @@ so the user knows it was checked.
 ### 7. Functions Applied to Filter Columns
 - Are any `WHERE` or `JOIN ON` conditions wrapping a column in a function?
   Examples: `YEAR(order_date)`, `UPPER(name)`, `CAST(id AS STRING)`.
-- Explain: Wrapping a column in a function prevents the query engine from
-  using column statistics or partition metadata to skip data. It forces a
-  full scan.
+- Explain: Wrapping a column in a function may prevent the query engine from
+  using column statistics or partition metadata to skip data. Depending on
+  the optimiser, this can result in a larger scan than an equivalent range
+  comparison — validate with the execution plan in the Spark UI.
 - Recommend rewriting as a range or direct comparison:
   `date_col >= '2026-01-01' AND date_col < '2027-01-01'`
   instead of `YEAR(date_col) = 2026`.
@@ -116,7 +124,8 @@ so the user knows it was checked.
   partitions?
 - Explain: Partition pruning means Spark skips entire folders of data that
   don't match your filter — instead of scanning the whole table.
-  Functions on partition columns (see section 7) defeat this entirely.
+  Functions on partition columns (see section 7) may prevent partition pruning —
+  confirm by inspecting the Spark UI execution plan.
 - Is the filter written in a way that allows Delta Lake to use file-level
   min/max statistics to skip files?
 
@@ -134,8 +143,10 @@ so the user knows it was checked.
   the query slower or causing it to fail entirely.
 - Are there any `DISTINCT` or `ORDER BY` operations that trigger a full
   cluster-wide shuffle unnecessarily?
-- Is a `LIMIT` used on a large result? Note that `LIMIT` in Spark does not
-  prevent a full scan — filters must be applied to reduce data read.
+- Is a `LIMIT` used on a large result? Note that `LIMIT` in Spark may not
+  prevent a full upstream scan — the query engine evaluates the full DAG and
+  `LIMIT` is applied late. Filters on source tables are the reliable way to
+  reduce data read.
 - Are Delta Lake features being underused? For example, could Z-ordering or
   liquid clustering help if a filter column is frequently queried?
 - Is the query written in a way that is compatible with Spark SQL

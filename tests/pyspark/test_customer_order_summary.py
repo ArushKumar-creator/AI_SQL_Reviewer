@@ -10,7 +10,6 @@ production tables, or write to Delta.
 """
 
 import pytest
-from pyspark.sql import SparkSession
 from pyspark.sql.types import DoubleType, StringType, StructField, StructType
 
 from jobs.customer_order_summary import summarise_customer_orders
@@ -26,16 +25,6 @@ ORDERS_SCHEMA = StructType([
 CUSTOMERS_SCHEMA = StructType([
     StructField("customer_id", StringType(), nullable=False),
 ])
-
-
-@pytest.fixture(scope="session")
-def spark():
-    return (
-        SparkSession.builder
-        .master("local[1]")
-        .appName("test_customer_order_summary")
-        .getOrCreate()
-    )
 
 
 def make_dataframes(spark, orders_data, customers_data):
@@ -179,3 +168,33 @@ def test_multiple_customers_are_aggregated_independently(spark):
     assert rows["C1"]["order_count"] == 2
     assert rows["C2"]["total_order_amount"] == pytest.approx(300.00)
     assert rows["C2"]["order_count"] == 2
+
+
+def test_empty_orders_produces_empty_output(spark):
+    orders_df, customers_df = make_dataframes(
+        spark,
+        orders_data=[],
+        customers_data=[("C1",)],
+    )
+    result = summarise_customer_orders(orders_df, customers_df).collect()
+
+    assert result == []
+
+
+def test_null_amount_is_excluded_from_sum_but_order_is_counted(spark):
+    # PySpark SUM follows SQL semantics: NULLs are ignored, not treated as 0.
+    # A NULL amount contributes nothing to total_order_amount, but the order
+    # row is still counted because count("order_id") counts non-NULL order_ids.
+    orders_df, customers_df = make_dataframes(
+        spark,
+        orders_data=[
+            ("O1", "C1", "ACTIVE", 100.00),
+            ("O2", "C1", "ACTIVE",   None),
+        ],
+        customers_data=[("C1",)],
+    )
+    result = summarise_customer_orders(orders_df, customers_df).collect()
+
+    assert len(result) == 1
+    assert result[0]["total_order_amount"] == pytest.approx(100.00)
+    assert result[0]["order_count"] == 2
