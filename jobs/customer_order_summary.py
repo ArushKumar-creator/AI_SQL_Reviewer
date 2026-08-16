@@ -55,10 +55,14 @@ def main() -> None:
     and writes the result. Isolated inside main() so that importing
     summarise_customer_orders() during tests does not trigger any Spark I/O.
     """
+    ORDERS_TABLE = "prod.raw.orders"
+    CUSTOMERS_TABLE = "prod.raw.customers"
+    OUTPUT_TABLE = "marts.customer_order_summary"
+
     spark = SparkSession.builder.appName("CustomerOrderSummary").getOrCreate()
 
     # Select only the columns this job requires — avoids reading audit fields.
-    orders_raw = spark.read.table("prod.raw.orders").select(
+    orders_raw = spark.read.table(ORDERS_TABLE).select(
         "order_id",
         "customer_id",
         "status",
@@ -66,7 +70,7 @@ def main() -> None:
     )
 
     # Only customer_id is used; no other customer columns are assumed to exist.
-    customers = spark.read.table("prod.raw.customers").select("customer_id")
+    customers = spark.read.table(CUSTOMERS_TABLE).select("customer_id")
 
     result = summarise_customer_orders(orders_raw, customers)
 
@@ -76,7 +80,7 @@ def main() -> None:
     result.write \
         .format("delta") \
         .mode("overwrite") \
-        .saveAsTable("marts.customer_order_summary")
+        .saveAsTable(OUTPUT_TABLE)
 
 
 if __name__ == "__main__":
