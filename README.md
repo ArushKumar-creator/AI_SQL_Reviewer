@@ -191,6 +191,29 @@ python app.py all                   # tests, then review
 export ANTHROPIC_API_KEY='sk-ant-...'
 ```
 
+> ### ⚠️ The live API path is untested
+>
+> `python app.py review` has **never been executed against the Claude API.** No
+> API credentials were available in the environment where it was built, so the
+> request is constructed from the documented SDK surface but has not been
+> exercised against a real server.
+>
+> Everything that does not require credentials **is** tested: 35 passing tests
+> covering file discovery, skill routing, fixture classification, request
+> construction, and the credential preflight — plus `list`, `test`, and
+> `--dry-run` verified working.
+>
+> Three things specifically unverified, any of which could fail on first run:
+>
+> - the beta streaming call with refusal fallbacks
+>   (`client.beta.messages.stream` with `betas` + `fallbacks`)
+> - `output_config={"effort": ...}` acceptance on the installed SDK version
+> - prompt-cache hit rates — files sharing a skill *should* re-use the cached
+>   prefix; check `cache_read_tokens` in the report index to confirm
+>
+> **On first use, run one file:** `python app.py review --scope sql`. That is the
+> cheapest way to find out whether the request shape is correct.
+
 Reports are written to `reports/<timestamp>/` — one Markdown file per reviewed
 file plus an index. That directory is gitignored, since the reports are
 regenerable output rather than source.
@@ -284,7 +307,7 @@ Not just written — run, with results checked:
 | Controlled auto-fix with tests and audit trail | Done |
 | Technical and fresher reports | Done |
 | Client (non-technical) report | Blocked — needs a `check_category` field the audit does not yet record |
-| Single Python entry point for the whole workflow | Done — read-only review, tests, reporting |
+| Single Python entry point for the whole workflow | Done — but the live API call is [untested](#️-the-live-api-path-is-untested) |
 | Fix mode from the command line | Not planned — the approval gates need a human |
 | Automated review on pull requests | Not started |
 | CI with GitHub Actions | Not started |
