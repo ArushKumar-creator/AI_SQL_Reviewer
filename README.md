@@ -21,13 +21,22 @@ Two things, of very unequal weight:
 
 | | What it is | State |
 |---|---|---|
-| **`.claude/skills/`** | Five Claude Code skills. This is the substance of the project. | Working, exercised on real data |
-| **`app.py`, `config.py`, `prompts.py`** | A Python entry point that prints a constant and a prompt string. | Placeholder — a few lines total |
+| **`.claude/skills/`** | Five Claude Code skills. The review logic itself. | Working, exercised on real data |
+| **`app.py`, `reviewer.py`** | A Python orchestrator that runs the reviews through the Claude API. | Working — read-only review, tests, reporting |
+| **`config.py`, `prompts.py`** | Constants and an early prompt stub. | Placeholder — a few lines total |
 
-The review logic is written in Markdown, not Python. Claude Code reads a skill's
-instructions and follows them. There is no Python code that performs a review,
-and the Python files do not call the skills. Consolidating them into a real
-orchestrator is [on the roadmap](#roadmap), not done.
+**The review logic is written in Markdown, not Python.** Each skill is a
+detailed instruction set that a model follows. There are two ways to run them:
+
+- **Inside Claude Code** — type `/review-loop`. Full capability, including the
+  interactive fix loop.
+- **Via `python app.py review`** — the orchestrator reads the skill definitions,
+  sends them to the Claude API alongside each file, and writes reports. Read-only.
+
+The orchestrator is deliberately not an agentic loop. File discovery is
+deterministic, so Python reads the skill and the target file and makes one
+request per file. Fix mode stays in Claude Code, because its approval gates need
+a human to answer them — there is no safe unattended equivalent.
 
 The rest of the repository is code *to be reviewed*: one production PySpark job,
 some deliberately broken practice files, and tests.
@@ -152,19 +161,66 @@ python -m pytest tests/pyspark/ -v
 
 11 tests, all passing. Expect roughly 90 seconds — each session starts a JVM.
 
-### Run a review
+11 PySpark tests and 24 orchestrator tests. Expect roughly 70 seconds — each
+Spark session starts a JVM. The orchestrator tests alone run in under a second:
+
+```bash
+python -m pytest tests/test_reviewer.py -q
+```
+
+### Run a review — in Claude Code
 
 Open the repository in Claude Code and type `/review-loop`. Start with read-only
 mode; add `fix` once you have read [how it decides what to change](#how-the-fix-loop-decides-what-to-change).
 
-### Run the placeholder app
+### Run a review — from the command line
 
 ```bash
-python app.py
+python app.py list                  # what would be reviewed, and by which skill
+python app.py review --dry-run      # exactly what would be sent, calling nothing
+python app.py review                # review everything (needs an API key)
+python app.py review --scope sql    # SQL only
+python app.py test                  # the test suite
+python app.py all                   # tests, then review
 ```
 
-Prints the application name and a prompt string. That is genuinely all it does
-today.
+`list`, `test`, and `--dry-run` need no credentials. `review` needs
+`ANTHROPIC_API_KEY` in the environment, or an `ant auth login` profile:
+
+```bash
+export ANTHROPIC_API_KEY='sk-ant-...'
+```
+
+> ### ⚠️ The live API path is untested
+>
+> `python app.py review` has **never been executed against the Claude API.** No
+> API credentials were available in the environment where it was built, so the
+> request is constructed from the documented SDK surface but has not been
+> exercised against a real server.
+>
+> Everything that does not require credentials **is** tested: 35 passing tests
+> covering file discovery, skill routing, fixture classification, request
+> construction, and the credential preflight — plus `list`, `test`, and
+> `--dry-run` verified working.
+>
+> Three things specifically unverified, any of which could fail on first run:
+>
+> - the beta streaming call with refusal fallbacks
+>   (`client.beta.messages.stream` with `betas` + `fallbacks`)
+> - `output_config={"effort": ...}` acceptance on the installed SDK version
+> - prompt-cache hit rates — files sharing a skill *should* re-use the cached
+>   prefix; check `cache_read_tokens` in the report index to confirm
+>
+> **On first use, run one file:** `python app.py review --scope sql`. That is the
+> cheapest way to find out whether the request shape is correct.
+
+Reports are written to `reports/<timestamp>/` — one Markdown file per reviewed
+file plus an index. That directory is gitignored, since the reports are
+regenerable output rather than source.
+
+Useful flags: `--effort` (`low` through `max`, default `high`) trades cost
+against depth, and `--dry-run -v` prints the full prompt for each file so you can
+see precisely what the model receives.
 
 ---
 
@@ -187,16 +243,22 @@ models/staging/            dbt models
   stg_orders.sql               Practice file — intentional defects
   schema.yml                   Model and column documentation
 
-tests/pyspark/
-  test_customer_order_summary.py   10 tests for the production job
-  test_auto_fix_sample.py          1 test for the auto-fix fixture
-  sample_bad_job.py                Practice file — intentional defects
+tests/
+  test_reviewer.py               24 tests for the orchestrator (no Spark, no API)
+  pyspark/
+    test_customer_order_summary.py   10 tests for the production job
+    test_auto_fix_sample.py          1 test for the auto-fix fixture
+    sample_bad_job.py                Practice file — intentional defects
 
 sample_Query.sql           Practice file — intentional defects
 conftest.py                Shared session-scoped SparkSession fixture
 
-app.py / config.py         Placeholder entry point and constants
-prompts.py                 Prompt template stub
+app.py                     CLI entry point — review, list, test, all
+reviewer.py                Orchestration: discovery, API calls, reporting
+config.py                  Constants (APP_NAME, VERSION, AUTHOR)
+prompts.py                 Prompt template stub — superseded by the skills
+
+reports/                   Generated review output (gitignored)
 
 CLAUDE.md                  Engineering conventions and safety rules
 PROJECT_OVERVIEW.md        Plain-language explanation of the whole project
@@ -245,7 +307,8 @@ Not just written — run, with results checked:
 | Controlled auto-fix with tests and audit trail | Done |
 | Technical and fresher reports | Done |
 | Client (non-technical) report | Blocked — needs a `check_category` field the audit does not yet record |
-| Single Python entry point for the whole workflow | Not started |
+| Single Python entry point for the whole workflow | Done — but the live API call is [untested](#️-the-live-api-path-is-untested) |
+| Fix mode from the command line | Not planned — the approval gates need a human |
 | Automated review on pull requests | Not started |
 | CI with GitHub Actions | Not started |
 | A user interface | Not started |
