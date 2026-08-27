@@ -13,6 +13,10 @@ __pycache__/
 venv/
 env/
 
+# Generated review reports — regenerable output, not source.
+# Commit a specific run deliberately if it needs to be a permanent record.
+reports/
+
 # Logs
 *.log
 
