@@ -1,5 +1,7 @@
 # AI SQL Reviewer
 
+[![CI](https://github.com/ArushKumar-creator/AI_SQL_Reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/ArushKumar-creator/AI_SQL_Reviewer/actions/workflows/ci.yml)
+
 An AI code reviewer for data engineering work — SQL queries, dbt models, and
 PySpark jobs — built as a set of [Claude Code](https://claude.com/claude-code)
 skills.
@@ -234,6 +236,9 @@ see precisely what the model receives.
   review-loop/             Orchestration + controlled fix loop
   review-report/           Audit → audience-specific reports
 
+.github/workflows/
+  ci.yml                   Tests + review smoke check on every PR
+
 jobs/                      PySpark jobs, each with a main() entry point
   __init__.py                  Package marker, so tests can import jobs.*
   customer_order_summary.py    Production: per-customer order aggregation
@@ -309,12 +314,46 @@ Not just written — run, with results checked:
 | Client (non-technical) report | Blocked — needs a `check_category` field the audit does not yet record |
 | Single Python entry point for the whole workflow | Done — but the live API call is [untested](#️-the-live-api-path-is-untested) |
 | Fix mode from the command line | Not planned — the approval gates need a human |
-| Automated review on pull requests | Not started |
-| CI with GitHub Actions | Not started |
+| CI with GitHub Actions | Done — tests and dry-run smoke check on every PR |
+| Automated AI review on pull requests | Wired but dormant — needs an org-approved API key in repository secrets |
 | A user interface | Not started |
 | SQL optimization and rewrite suggestions | Not started |
 
 ---
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request
+into `main`, and can be triggered manually from the Actions tab.
+
+| Step | What it proves |
+|------|---------------|
+| Set up Python 3.14 and Java 17 | The environment PySpark actually needs |
+| `python app.py list` | File discovery and skill routing resolve |
+| `python -m pytest tests/test_reviewer.py` | 24 orchestrator tests, under a second — fast failure |
+| `python app.py review --dry-run` | Prompt assembly works end to end, no network call |
+| `python -m pytest tests/` | Full suite, 35 tests |
+
+Any non-zero exit fails the run. Steps are ordered cheapest-first, so a broken
+orchestrator surfaces in seconds rather than after the Spark tests.
+
+**The workflow needs no credentials.** Everything above runs without an
+Anthropic API key.
+
+### Adding AI review later
+
+The workflow ends with an AI review step guarded by
+`if: env.ANTHROPIC_API_KEY != ''`. It is skipped today. If an
+organisation-approved key is added to repository secrets as
+`ANTHROPIC_API_KEY`, that step begins running automatically and uploads its
+reports as a build artifact — no workflow change required.
+
+It is deliberately `continue-on-error: true`: a review that reports findings has
+done its job rather than failed, and those findings are for a human to weigh.
+Blocking merges on them would be a separate decision.
+
+Note that `python app.py review --fix` does not exist and is not planned. The fix
+loop's approval gates need a human, so there is no honest unattended version.
 
 ## Contributing
 
