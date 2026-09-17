@@ -21,7 +21,7 @@ python app.py
 - `jobs/` — PySpark transformation jobs; each script is a standalone job with a `main()` entry point
 - `models/` — dbt models organised by layer (`stg_`, `int_`, `fct_`, `dim_`)
 - `tests/` — unit tests; `tests/pyspark/` contains PySpark job tests using in-memory DataFrames
-- `.claude/skills/` — Claude Code review skills (`sql-review`, `dbt-review`, `pyspark-review`)
+- `.claude/skills/` — Claude Code review skills (`sql-review`, `dbt-review`, `pyspark-review`, `esp-migration-review`)
 
 ## Engineering Guidelines
 
