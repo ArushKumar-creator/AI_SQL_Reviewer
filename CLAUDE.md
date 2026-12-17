@@ -12,6 +12,12 @@ A learning project for a Data Engineer building skills in SQL, Python, PySpark, 
 python app.py
 ```
 
+To launch the reviewer UI (Streamlit):
+
+```bash
+python -m streamlit run ui/streamlit_app.py
+```
+
 ## Project Structure
 
 - `app.py` — entry point; runs the application
